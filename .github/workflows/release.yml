@@ -89,9 +89,7 @@ jobs:
       - name: Prepare AnyKernel3 template
         run: |
           mkdir -p "$HOME/AnyKernel3-kona"
-          curl -fL --retry 5 -o "$RUNNER_TEMP/ak3.zip" \
-            https://github.com/AstideLabs/android_kernel_xiaomi_sm8250/releases/download/v20260821-a8adb967/APTKernel_MIUI_alioth_ReSukiSU-SuSFS_20260821_103625_anykernel3_a8adb967.zip
-          unzip -q "$RUNNER_TEMP/ak3.zip" -d "$HOME/AnyKernel3-kona"
+          tar -xzf anykernel3/kona-template.tar.gz -C "$HOME/AnyKernel3-kona"
           test -f "$HOME/AnyKernel3-kona/anykernel.sh"
 
       - name: Build kernel (AOSP and MIUI)
