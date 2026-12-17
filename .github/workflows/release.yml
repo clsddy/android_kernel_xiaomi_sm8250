@@ -159,8 +159,14 @@ jobs:
 
       - name: Generate release body
         run: |
+          # 与上游命名保持一致：tag = vYYYYMMDD-<short-sha>，标题 = APTKernel Build - YYYYMMDD (short-sha)
+          TAG="${GITHUB_REF_NAME}"
+          DATE="${TAG#v}"; DATE="${DATE%%-*}"
+          SHA="${TAG##*-}"
+          TITLE="APTKernel Build - ${DATE} (${SHA})"
+          echo "RELEASE_TITLE=${TITLE}" >> "$GITHUB_ENV"
           {
-            echo "## APTKernel Build - ${GITHUB_REF_NAME}"
+            echo "## ${TITLE}"
             echo ""
             echo "- **Tag:** \`${GITHUB_REF_NAME}\`"
             echo "- **Commit:** \`${GITHUB_SHA}\`"
@@ -179,7 +185,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: APTKernel Build - ${{ github.ref_name }}
+          name: ${{ env.RELEASE_TITLE }}
           body_path: release_body.md
           files: release_assets/*
           fail_on_unmatched_files: true
