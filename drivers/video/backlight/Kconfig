@@ -509,6 +509,17 @@ config THERMAL_DIMMING
 	default n
 	help
 	  Support for thermal backlight dimming.
+config BACKLIGHT_KTZ8866
+	tristate "KTZ8866 Backlight"
+	depends on I2C
+	help
+	  If you have a KTZ8866 say Y to enable the backlight driver.
+
+config BACKLIGHT_DUALKTZ8866
+	tristate "Dual KTZ8866 Backlight"
+	depends on I2C
+	help
+	  If you have a KTZ8866 say Y to enable the backlight driver.
 
 endif # BACKLIGHT_CLASS_DEVICE
 

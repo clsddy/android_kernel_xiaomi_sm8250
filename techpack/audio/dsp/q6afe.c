@@ -564,7 +564,6 @@ struct afe_cspl_state cspl_afe = {
 };
 EXPORT_SYMBOL(cspl_afe);
 #endif
-
 int afe_get_spk_initial_cal(void)
 {
 	return this_afe.initial_cal;

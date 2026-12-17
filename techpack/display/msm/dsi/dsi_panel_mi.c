@@ -2088,9 +2088,20 @@ int mi_dsi_panel_read_lhbm_white_param(struct dsi_panel *panel)
 {
 	int rc = 0;
 	int retval = 0;
-	struct dsi_display *display = to_dsi_display(panel->host);
+	struct dsi_display *display;
 
-	if (!panel || !panel->cur_mode || !panel->cur_mode->priv_info || !display) {
+	if (!panel)
+		return -EINVAL;
+
+	if (!panel->mi_cfg.local_hbm_enabled ||
+	    !panel->mi_cfg.fod_lhbm_white_update_flag)
+		return 0;
+
+	if (!panel->host)
+		return -EINVAL;
+
+	display = to_dsi_display(panel->host);
+	if (!panel->cur_mode || !panel->cur_mode->priv_info || !display) {
 		pr_err("invalid params\n");
 		return -EAGAIN;
 	}

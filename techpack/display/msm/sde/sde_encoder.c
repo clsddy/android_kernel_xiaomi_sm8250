@@ -3278,7 +3278,6 @@ static void _sde_encoder_input_handler_unregister(
 	}
 
 }
-
 static int _sde_encoder_input_handler(
 		struct sde_encoder_virt *sde_enc)
 {
@@ -6533,3 +6532,4 @@ void sde_encoder_save_vsync_info(struct sde_encoder_phys *phys_enc)
 	calc_vsync->vsync_count++;
 	calc_vsync->vsync_count %= MAX_VSYNC_COUNT;
 }
+
