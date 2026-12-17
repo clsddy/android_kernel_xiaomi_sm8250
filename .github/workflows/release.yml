@@ -149,7 +149,11 @@ jobs:
           count=$(find release_assets -maxdepth 1 -name 'APTKernel_*.zip' | wc -l)
           echo "kernel zips: $count"
           test "$count" -gt 0
-          (cd release_assets && sha256sum * > SHA256SUMS.txt)
+          (
+            cd release_assets
+            find . -maxdepth 1 -type f ! -name SHA256SUMS.txt \
+              -exec sha256sum {} + | sort -k2 > SHA256SUMS.txt
+          )
 
       - name: Generate release body
         run: |
