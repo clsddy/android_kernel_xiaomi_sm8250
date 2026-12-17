@@ -88,6 +88,13 @@ echo "==========================================="
 echo " [*] Initializing Baseband-guard Setup"
 echo "==========================================="
 echo "[*] Downloading and running Baseband-guard remote setup script..."
+# setup.sh 在不存在的目录上会执行 `git clone --branch <ref>`，而 ref 是 commit SHA 时必然失败；
+# 预先在固定 commit 上建好仓库，让它走“已存在则 checkout”的分支。
+if [ ! -d Baseband-guard/.git ]; then
+    echo "[*] Pre-cloning Baseband-guard at pinned commit..."
+    git clone -q https://github.com/vc-teahouse/Baseband-guard Baseband-guard
+    git -C Baseband-guard checkout -q a54e0dc6cf0aff4dd87fec49644a02d2eb612905
+fi
 curl -LSs "https://raw.githubusercontent.com/vc-teahouse/Baseband-guard/a54e0dc6cf0aff4dd87fec49644a02d2eb612905/setup.sh" | bash -s -- a54e0dc6cf0aff4dd87fec49644a02d2eb612905
 
 echo "[*] Patching security/Kconfig for baseband_guard..."
