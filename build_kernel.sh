@@ -76,8 +76,9 @@ if [ "$ENABLE_KSU" -eq 1 ]; then
     echo " [*] Initializing KernelSU (ReSukiSU) Setup"
     echo "==========================================="
     echo "[*] Downloading and running ReSukiSU remote setup script..."
-    curl -LSs "https://raw.githubusercontent.com/ReSukiSU/ReSukiSU/main/kernel/setup.sh" | bash
+    curl -LSs "https://raw.githubusercontent.com/ReSukiSU/ReSukiSU/829f61fb008c895841b98aca5833c18daae6f145/kernel/setup.sh" | bash -s -- 829f61fb008c895841b98aca5833c18daae6f145
     echo "[+] KernelSU setup finished."
+    [ "$(git -C KernelSU rev-parse HEAD)" = "829f61fb008c895841b98aca5833c18daae6f145" ] || { echo "[!] ReSukiSU commit mismatch: $(git -C KernelSU rev-parse HEAD)"; exit 1; }
 fi
 
 # ==========================================
@@ -87,11 +88,12 @@ echo "==========================================="
 echo " [*] Initializing Baseband-guard Setup"
 echo "==========================================="
 echo "[*] Downloading and running Baseband-guard remote setup script..."
-wget -O- https://github.com/vc-teahouse/Baseband-guard/raw/main/setup.sh | bash
+curl -LSs "https://raw.githubusercontent.com/vc-teahouse/Baseband-guard/a54e0dc6cf0aff4dd87fec49644a02d2eb612905/setup.sh" | bash -s -- a54e0dc6cf0aff4dd87fec49644a02d2eb612905
 
 echo "[*] Patching security/Kconfig for baseband_guard..."
 sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' security/Kconfig
 echo "[+] Baseband-guard setup finished."
+[ "$(git -C Baseband-guard rev-parse HEAD)" = "a54e0dc6cf0aff4dd87fec49644a02d2eb612905" ] || { echo "[!] Baseband-guard commit mismatch: $(git -C Baseband-guard rev-parse HEAD)"; exit 1; }
 echo "==========================================="
 
 # ==========================================
@@ -102,7 +104,7 @@ echo " [*] Initializing AnyKernel3 Workspace"
 echo "==========================================="
 rm -rf anykernel
 echo "[*] Cloning AnyKernel3..."
-git clone https://github.com/AstideLabs/AnyKernel3 -b kona --single-branch --depth=1 anykernel
+cp -a "$HOME/AnyKernel3-kona" anykernel
 echo "[+] AnyKernel3 cloned successfully."
 echo "[*] Adjusting AnyKernel3..."
 sed -i "s/^device\.name1=.*/device.name1=${DEVICE_NAME}/" anykernel/anykernel.sh
