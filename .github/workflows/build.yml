@@ -73,6 +73,14 @@ jobs:
         wget -q https://github.com/ZyCromerZ/Clang/releases/download/16.0.6-20260807-release/Clang-16.0.6-20260807.tar.gz
         tar -zxvf Clang-16.0.6-20260807.tar.gz
 
+    - name: Prepare AnyKernel3 template
+      run: |
+        mkdir -p "$HOME/AnyKernel3-kona"
+        curl -fL --retry 5 -o "$RUNNER_TEMP/ak3.zip" \
+          https://github.com/AstideLabs/android_kernel_xiaomi_sm8250/releases/download/v20260821-a8adb967/APTKernel_MIUI_alioth_ReSukiSU-SuSFS_20260821_103625_anykernel3_a8adb967.zip
+        unzip -q "$RUNNER_TEMP/ak3.zip" -d "$HOME/AnyKernel3-kona"
+        test -f "$HOME/AnyKernel3-kona/anykernel.sh"
+
     - name: Run Build Script
       run: |
         chmod +x build_kernel.sh
