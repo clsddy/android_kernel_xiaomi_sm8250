@@ -1,0 +1,180 @@
+name: Build All Devices Kernel and Release on Tag
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish GitHub Release (only tag refs can publish)'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-matrix:
+    name: Build ${{ matrix.device }} | ${{ matrix.ksu && 'KSU' || 'NoKSU' }} (AOSP + MIUI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        device:
+          - alioth
+          - apollo
+          - cas
+          - cmi
+          - dagu
+          - elish
+          - enuma
+          - lmi
+          - munch
+          - pipa
+          - psyche
+          - thyme
+          - umi
+        ksu:
+          - true
+          - false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex gawk git gnupg gperf \
+            imagemagick libncurses-dev libssl-dev libxml2 libxml2-utils \
+            lzop pngcrush rsync schedtool squashfs-tools xsltproc zip \
+            zlib1g-dev python3 python-is-python3 unzip libelf-dev cpio kmod pkg-config
+          sudo apt-get install -y --no-install-recommends \
+            lib32readline-dev lib32z1-dev liblz4-tool libsdl1.2-dev dwarves || true
+
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache_mikernel
+          key: kernel-ccache-${{ runner.os }}-${{ matrix.device }}-${{ matrix.ksu && 'ksu' || 'noksu' }}-${{ github.run_id }}
+          restore-keys: |
+            kernel-ccache-${{ runner.os }}-${{ matrix.device }}-${{ matrix.ksu && 'ksu' || 'noksu' }}-
+            kernel-ccache-${{ runner.os }}-${{ matrix.device }}-
+            kernel-ccache-${{ runner.os }}-
+
+      - name: Restore ZyC clang 16
+        id: clang-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/zyc-clang
+          key: zyc-clang-16.0.6-20260807
+
+      - name: Download ZyC clang 16
+        if: steps.clang-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/zyc-clang"
+          curl -fL --retry 5 -o "$RUNNER_TEMP/clang.tar.gz" \
+            https://github.com/ZyCromerZ/Clang/releases/download/16.0.6-20260807-release/Clang-16.0.6-20260807.tar.gz
+          tar -xzf "$RUNNER_TEMP/clang.tar.gz" -C "$HOME/zyc-clang"
+          "$HOME/zyc-clang/bin/clang" --version
+
+      - name: Prepare AnyKernel3 template
+        run: |
+          mkdir -p "$HOME/AnyKernel3-kona"
+          curl -fL --retry 5 -o "$RUNNER_TEMP/ak3.zip" \
+            https://github.com/AstideLabs/android_kernel_xiaomi_sm8250/releases/download/v20260821-a8adb967/APTKernel_MIUI_alioth_ReSukiSU-SuSFS_20260821_103625_anykernel3_a8adb967.zip
+          unzip -q "$RUNNER_TEMP/ak3.zip" -d "$HOME/AnyKernel3-kona"
+          test -f "$HOME/AnyKernel3-kona/anykernel.sh"
+
+      - name: Build kernel (AOSP and MIUI)
+        run: |
+          chmod +x build_kernel.sh
+          ARGS="${{ matrix.device }}"
+          if [ "${{ matrix.ksu }}" = "true" ]; then
+            ARGS="$ARGS ksu"
+          fi
+          echo "Executing: ./build_kernel.sh $ARGS"
+          ./build_kernel.sh $ARGS
+
+      - name: Upload kernel ZIPs
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: APTKernel-${{ matrix.device }}-${{ matrix.ksu && 'KSU' || 'NoKSU' }}-${{ github.run_id }}
+          path: APTKernel_*.zip
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ccache_mikernel
+          key: kernel-ccache-${{ runner.os }}-${{ matrix.device }}-${{ matrix.ksu && 'ksu' || 'noksu' }}-${{ github.run_id }}
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-matrix]
+    if: always() && github.ref_type == 'tag' && (github.event_name == 'push' || inputs.publish_release)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tag source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Download all kernel artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          pattern: APTKernel-*
+          merge-multiple: true
+
+      - name: Build source archive
+        run: |
+          mkdir -p release_assets
+          PREFIX="android_kernel_xiaomi_sm8250-${GITHUB_REF_NAME}"
+          git archive --format=tar.gz --prefix="${PREFIX}/" \
+            -o "release_assets/source-${GITHUB_REF_NAME}.tar.gz" HEAD
+
+      - name: Verify assets and make checksums
+        run: |
+          ls -lh release_assets
+          count=$(find release_assets -maxdepth 1 -name 'APTKernel_*.zip' | wc -l)
+          echo "kernel zips: $count"
+          test "$count" -gt 0
+          (cd release_assets && sha256sum * > SHA256SUMS.txt)
+
+      - name: Generate release body
+        run: |
+          {
+            echo "## APTKernel Build - ${GITHUB_REF_NAME}"
+            echo ""
+            echo "- **Tag:** \`${GITHUB_REF_NAME}\`"
+            echo "- **Commit:** \`${GITHUB_SHA}\`"
+            echo "- **Source archive:** \`source-${GITHUB_REF_NAME}.tar.gz\`"
+            echo ""
+            echo "### Variants"
+            echo "- AOSP / MIUI"
+            echo "- NoKernelSU / ReSukiSU-SuSFS"
+            echo "- Devices: alioth, apollo, cas, cmi, dagu, elish, enuma, lmi, munch, pipa, psyche, thyme, umi"
+            echo ""
+            echo "### Build artifacts"
+            ls release_assets/APTKernel_*.zip | xargs -n1 basename | sed 's/^/- /'
+          } > release_body.md
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: APTKernel Build - ${{ github.ref_name }}
+          body_path: release_body.md
+          files: release_assets/*
+          fail_on_unmatched_files: true
+          overwrite_files: true
