@@ -37,6 +37,10 @@ on:
           - miui
           - both
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.inputs.device }}-${{ github.event.inputs.ksu }}-${{ github.event.inputs.target_os }}
+  cancel-in-progress: true
+
 jobs:
   build-kernel:
     name: Build ${{ github.event.inputs.device }} | KSU:${{ github.event.inputs.ksu }} | OS:${{ github.event.inputs.target_os }}
@@ -65,7 +69,7 @@ jobs:
       uses: actions/cache@v6
       with:
         path: ~/.cache/ccache_mikernel
-        key: ${{ runner.os }}-kernel-ccache-${{ github.event.inputs.device }}-${{ github.run_id }}
+        key: ${{ runner.os }}-kernel-ccache-${{ github.event.inputs.device }}-${{ github.sha }}
         restore-keys: |
           ${{ runner.os }}-kernel-ccache-${{ github.event.inputs.device }}-
           ${{ runner.os }}-kernel-ccache-
@@ -101,8 +105,10 @@ jobs:
         ./build_kernel.sh $ARGS
 
     - name: Upload Flashable ZIP
+      if: always()
       uses: actions/upload-artifact@v7
       with:
-        name: APTKernel-${{ github.event.inputs.device }}-${{ github.event.inputs.target_os }}-${{ github.run_id }}
+        name: APTKernel-${{ github.event.inputs.device }}-${{ github.event.inputs.target_os }}-${{ github.run_id }}-${{ github.run_attempt }}
         path: APTKernel_*.zip
+        if-no-files-found: warn
         compression-level: 0 # 已经被 zip 压缩过，无需再二次压缩

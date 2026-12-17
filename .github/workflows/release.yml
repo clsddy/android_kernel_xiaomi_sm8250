@@ -15,12 +15,16 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-matrix:
     name: Build ${{ matrix.device }} | ${{ matrix.ksu && 'KSU' || 'NoKSU' }} (AOSP + MIUI)
     # 固定 22.04：预编译的 ZyC clang/LLD 依赖 libxml2.so.2，26.04 只有 libxml2.so.16
     runs-on: ubuntu-22.04
-    timeout-minutes: 240
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
@@ -64,7 +68,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ccache_mikernel
-          key: kernel-ccache-${{ runner.os }}-${{ matrix.device }}-${{ matrix.ksu && 'ksu' || 'noksu' }}-${{ github.run_id }}
+          key: kernel-ccache-${{ runner.os }}-${{ matrix.device }}-${{ matrix.ksu && 'ksu' || 'noksu' }}-${{ github.sha }}
           restore-keys: |
             kernel-ccache-${{ runner.os }}-${{ matrix.device }}-${{ matrix.ksu && 'ksu' || 'noksu' }}-
             kernel-ccache-${{ runner.os }}-${{ matrix.device }}-
@@ -103,20 +107,21 @@ jobs:
           ./build_kernel.sh $ARGS
 
       - name: Upload kernel ZIPs
-        if: success()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: APTKernel-${{ matrix.device }}-${{ matrix.ksu && 'KSU' || 'NoKSU' }}-${{ github.run_id }}
+          name: APTKernel-${{ matrix.device }}-${{ matrix.ksu && 'KSU' || 'NoKSU' }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: APTKernel_*.zip
-          if-no-files-found: error
+          if-no-files-found: warn
           compression-level: 0
 
       - name: Save ccache
         if: always()
+        continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: ~/.cache/ccache_mikernel
-          key: kernel-ccache-${{ runner.os }}-${{ matrix.device }}-${{ matrix.ksu && 'ksu' || 'noksu' }}-${{ github.run_id }}
+          key: kernel-ccache-${{ runner.os }}-${{ matrix.device }}-${{ matrix.ksu && 'ksu' || 'noksu' }}-${{ github.sha }}
 
   release:
     name: Publish GitHub Release
@@ -173,7 +178,8 @@ jobs:
             echo "### Variants"
             echo "- AOSP / MIUI"
             echo "- NoKernelSU / ReSukiSU-SuSFS"
-            echo "- Devices: alioth, apollo, cas, cmi, dagu, elish, enuma, lmi, munch, pipa, psyche, thyme, umi"
+            DEVICES=$(ls release_assets/APTKernel_*.zip | sed -E 's/^.*APTKernel_[^_]+_([^_]+)_.*$/\1/' | sort -u | paste -sd, - | sed 's/,/, /g')
+            echo "- Devices: ${DEVICES}"
             echo ""
             echo "### Build artifacts"
             ls release_assets/APTKernel_*.zip | xargs -n1 basename | sed 's/^/- /'
